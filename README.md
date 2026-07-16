@@ -4,6 +4,9 @@ A little 3D owl you can spin around and zoom in on, right in your web browser. H
 
 His name is Diego. He might show up in a future game.
 
+<img width="1503" height="959" alt="Diego" src="https://github.com/user-attachments/assets/73d4d7d9-5224-4e9c-bcc9-0dd3d81cd1c2" />
+
+
 ## How he's made
 
 There's no owl model or artwork involved. Everything you see is made of plain shapes:
