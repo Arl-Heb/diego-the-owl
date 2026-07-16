@@ -1,24 +1,22 @@
 # Diego the Owl
 
-A little 3D owl, built entirely out of basic Three.js shapes — spheres, cones, cylinders, and torus rings, no external 3D models or textures.
+A little 3D owl you can spin around and zoom in on, right in your web browser. He isn't a drawing or a photo, he's built entirely out of simple 3D shapes like balls, cones, and tubes, stacked and arranged to look like an owl.
 
-His name is Diego, and he might show up in a future game.
+His name is Diego. He might show up in a future game.
 
-## How he's put together
+## How he's made
 
-Everything starts from a handful of reusable shape helpers (mainly a "squashed sphere" function that stretches a sphere along any axis) and gets assembled into one big `owl` group:
+There's no owl model or artwork involved. Everything you see is made of plain shapes:
 
-- **Body & head** — two squashed spheres, one for the egg-shaped body and a smaller one on top for the head, with a blue "cap" sphere blended over the top.
-- **Face** — two overlapping flat circles form the classic owl facial disc, with thin torus rings layered on top to fake the target-pattern markings around the eyes.
-- **Eyes** — each eye is four stacked squashed spheres (white sclera, orange iris, dark pupil, tiny highlight dot), and they blink on a timer by scaling flat on the Y axis for a few frames.
-- **Jewels** — small faceted octahedrons (diamond-cut shapes) ringed around the eyes and scattered across the back feathers as little gems.
-- **Feathers** — rows of small flattened spheres ("scallops") placed across the body's surface using spherical coordinates, so they curve naturally around the body shape. Some rows get a jewel "eye spot" on top.
-- **Wings, tufts, feet** — more squashed spheres and cones for the folded wings, head tufts, and legs, with cone-shaped toes gripping the branch.
-- **Branch & trees** — cylinders for the perch and trunk, with clusters of tiny spheres for berries/cherries, and background cherry trees built from lumpy overlapping canopy spheres that fade toward the background color the further back they sit (fake depth/atmosphere).
-- **Clouds & particles** — soft overlapping spheres for clouds, plus a scattered point cloud drifting slowly in the background.
+- **Body and head**: two stretched balls, a bigger one for the body and a smaller one for the head.
+- **Face**: flat round discs layered on top of each other make the owl's classic round face, with thin rings for the eye markings.
+- **Eyes**: each eye is a few small balls stacked together, a white part, an orange part, a dark center, and a tiny bright dot to make it look glossy. Every so often the eyes squash flat for a moment to blink.
+- **Sparkly bits**: small gem-like shapes are placed around the eyes and scattered on the back feathers for a bit of shine.
+- **Feathers**: lots of small flattened balls wrapped around the body so they curve naturally with his shape, like scales on a pinecone.
+- **Wings, tufts, and feet**: more shaped balls and cones for the folded wings, the little tufts on his head, and his legs and toes gripping the branch.
+- **Branch and trees**: tube shapes for the branch he sits on, small berry clusters, and a few background cherry trees made from clumps of round shapes for the leaves. The trees further away are given a lighter, hazier color so they look further off in the distance.
+- **Clouds and sparkles**: soft cloud shapes drift in the sky, and tiny floating specks give the background a bit of atmosphere.
 
-## Scene setup
+## The scene
 
-A standard Three.js scene: a perspective camera, a WebGL renderer with soft shadows enabled, an ambient light plus a key light and a rim light for a bit of warm/cool contrast, and fog so the background trees fade out naturally. Orbit controls let the view rotate and zoom, with a gentle auto-rotate so the scene feels alive on its own.
-
-The whole thing animates on a render loop: the body scales slightly to simulate breathing, the owl bobs up and down, eyes blink at random intervals, and background particles drift.
+Behind Diego there's a simple set up: lighting to make him look soft and warm, a bit of haze in the distance, and a camera you can drag to rotate and scroll to zoom. He also gently rotates on his own, bobs up and down like he's breathing, and blinks now and then, so he feels a little alive even when nobody is touching the screen.
