@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>3D Owl - Three.js Project</title>
+<style>
+  /* full page, no scrollbars, soft cream background like the reference art, see reference art in the picture below in reademe */
+  html, body {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    width: 100%;
+    height: 100%;
+    background: radial-gradient(circle at 50% 40%, #fdf6ec 0%, #f3e6d3 55%, #e9d7bd 100%);
+    font-family: Arial, Helvetica, sans-serif;
+  }
+  canvas { display: block; }
+
+  /* little caption in the corner, just so it's clear what this is */
+  #caption {
+    position: absolute;
+    bottom: 14px;
+    left: 18px;
+    color: #6b5a46;
+    font-size: 13px;
+    letter-spacing: 0.5px;
+    opacity: 0.7;
+    user-select: none;
+  }
+</style>
+</head>
+<body>
+
+<div id="caption">drag to rotate &middot; scroll to zoom</div>
+
+<!-- pulling in three.js and the orbit controls add-on from a CDN -->
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+<script>
+// 3D owl scene built entirely from basic three.js shapes (spheres, cones, cylinders)
+
+// every three.js project needs these three things: a scene, a camera, and a renderer
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0xf3e6d3, 10, 26); // fades distant stuff into the background colour
+
+const camera = new THREE.PerspectiveCamera(
+  45,                                    // field of view
+  window.innerWidth / window.innerHeight, // aspect ratio matches the window
+  0.1,                                    // near clipping plane
+  100                                     // far clipping plane
+);
+camera.position.set(0, 1.2, 8.5);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(window.devicePixelRatio);
+renderer.shadowMap.enabled = true; // turn on soft shadows
+document.body.appendChild(renderer.domElement);
+
+// lets the user click-drag to spin the owl around and zoom with the scroll wheel
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 0.8, 0);
+controls.enableDamping = true;   // adds a little smoothing/inertia
+controls.dampingFactor = 0.06;
+controls.autoRotate = true;      // gentle auto-spin so it looks alive even if nobody touches it :DDDD
+controls.autoRotateSpeed = 0.8;
+controls.minDistance = 4;
+controls.maxDistance = 14;
+controls.maxPolarAngle = Math.PI * 0.85;
+
+// ambient light fills in shadows so nothing goes pitch black
+scene.add(new THREE.AmbientLight(0xfff2e0, 0.55));
+
+// main "sun" light, casts the soft shadow under the branch
+const keyLight = new THREE.DirectionalLight(0xfff4e0, 1.05);
+keyLight.position.set(4, 8, 5);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(1024, 1024);
+keyLight.shadow.camera.left = -6;
+keyLight.shadow.camera.right = 6;
+keyLight.shadow.camera.top = 6;
+keyLight.shadow.camera.bottom = -6;
+scene.add(keyLight);
+
+// a cooler rim light from the back-left so the blue feathers pop
+const rimLight = new THREE.DirectionalLight(0xbcdcff, 0.6);
+rimLight.position.set(-5, 3, -4);
+scene.add(rimLight);
+
+// this group holds every owl part, so we can move/rotate/scale the whole bird in one line
+const owl = new THREE.Group();
+scene.add(owl);
+
+// keeping all the colours in one place makes it easy to tweak the look later
+const palette = {
+  bodyBlue:    0x6fa8c9,
+  bodyBlueDk:  0x3d6d8c,
+  cream:       0xf4ecd8,
+  creamDk:     0xe0d3b8,
+  darkFeather: 0x2c3e50,
+  beak:        0xe0a458,
+  eyeWhite:    0xfdf8ee,
+  eyeIris:     0xe8963c,
+  eyePupil:    0x2b1a10,
+  branch:      0xa98c96,
+  branchDk:    0x86697a,
+  berry:       0xb03a3a,
+  leaf:        0x6f8a4a,
+  featherBrown:   0xa8794f, // UPDATEV4: tan/brown feather tone for the lower body and wings, like the reference art
+  featherBrownDk: 0x7a5738,
+  canopyGreen:    0x7fae5c, // UPDATEV6: leafy green for the background trees' canopies
+  canopyGreenDk:  0x577c3c
+};
+
+// reusable helper for a sphere squashed to whatever x/y/z scale we want
+function squashedSphere(radius, widthSegments, heightSegments, scaleX, scaleY, scaleZ, colour) {
+  const geo = new THREE.SphereGeometry(radius, widthSegments, heightSegments);
+  const mat = new THREE.MeshStandardMaterial({ color: colour, roughness: 0.75, metalness: 0.05 });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.scale.set(scaleX, scaleY, scaleZ);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+// body - one big squashed sphere shaped like an egg, the base everything attaches to
+const body = squashedSphere(1.6, 32, 32, 1, 1.35, 1, palette.bodyBlue);
+body.position.y = 0.2;
+owl.add(body);
+
+// head - a slightly smaller sphere sitting on top, owls barely have a neck so it just overlaps
+const head = squashedSphere(1.15, 32, 32, 1, 0.95, 1, palette.cream);
+head.position.y = 2.05;
+owl.add(head);
+
+// a soft blue "cap" over the top of the head so it blends into the body colour
+const headCap = squashedSphere(1.16, 32, 20, 1, 0.55, 1, palette.bodyBlue);
+headCap.position.y = 2.55;
+owl.add(headCap);
+
+// UPDATEV4: warm brown cap low on the body so the belly fades into feather-brown near the feet
+// instead of staying solid blue all the way down, closer to how the reference shades its underside
+const bellyBase = squashedSphere(1.5, 32, 24, 1, 0.55, 1, palette.featherBrown);
+bellyBase.position.y = -1.15;
+owl.add(bellyBase);
+
+// facial disc - the flat round face owls are known for, built from two overlapping flat discs
+function facialDisc(radius, colour, z) {
+  const geo = new THREE.CircleGeometry(radius, 32);
+  const mat = new THREE.MeshStandardMaterial({ color: colour, roughness: 0.8, side: THREE.DoubleSide });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(0, 2.05, z);
+  mesh.castShadow = true;
+  return mesh;
+}
+owl.add(facialDisc(1.05, palette.creamDk, 0.98)); // darker ring peeking out behind
+owl.add(facialDisc(0.95, palette.cream, 1.0));    // main face plate
+
+// thin torus rings around each eye to fake the "target pattern" markings on real owl faces
+function ringMarking(x, y, z, radius, tube, colour) {
+  const geo = new THREE.TorusGeometry(radius, tube, 8, 32);
+  const mat = new THREE.MeshStandardMaterial({ color: colour, roughness: 0.7 });
+  const ring = new THREE.Mesh(geo, mat);
+  ring.position.set(x, y, z);
+  ring.castShadow = true;
+  return ring;
+}
+// UPDATEV4: bumped the ring radii out slightly to match the bigger eyes below
+[-0.45, 0.45].forEach((xSide) => {
+  owl.add(ringMarking(xSide, 2.05, 1.05, 0.6, 0.035, palette.darkFeather));
+  owl.add(ringMarking(xSide, 2.05, 1.06, 0.34, 0.03, palette.bodyBlueDk));
+});
+
+// UPDATEV2: faceted diamond-cut jewel, used around the eyes and on the back
+function createJewel(radius, colour) {
+  const geo = new THREE.OctahedronGeometry(radius, 0); // 0 detail keeps the flat diamond facets
+  const mat = new THREE.MeshStandardMaterial({ color: colour, roughness: 0.08, metalness: 0.85, emissive: colour, emissiveIntensity: 0.25, flatShading: true });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.castShadow = true;
+  return mesh;
+}
+const jewelColours = [0x2fb8ac, 0xd9a441, 0xb03a3a]; // UPDATEV2: teal, gold, red jewel colours
+
+// UPDATEV2: a ring of jewels circling each eye, like a jeweled halo
+function buildEyeJewels(xCenter, yCenter, zCenter, radius, count) {
+  const group = new THREE.Group();
+  for (let i = 0; i < count; i++) {
+    const angle = (i / count) * Math.PI * 2;
+    const jewel = createJewel(0.055, jewelColours[i % jewelColours.length]);
+    jewel.position.set(xCenter + Math.cos(angle) * radius, yCenter + Math.sin(angle) * radius, zCenter);
+    group.add(jewel);
+  }
+  return group;
+}
+[-0.45, 0.45].forEach((xSide) => {
+  owl.add(buildEyeJewels(xSide, 2.05, 1.07, 0.62, 10));
+});
+
+// eyes - each one is 4 layers stacked: white sclera, orange iris, dark pupil, tiny highlight dot
+// UPDATEV4: sized up a bit, the reference's eyes take up much more of the face than these originally did
+function buildEye(xSide) {
+  const eyeGroup = new THREE.Group();
+
+  const sclera = squashedSphere(0.46, 24, 24, 1, 1, 0.6, palette.eyeWhite);
+  eyeGroup.add(sclera);
+
+  const iris = squashedSphere(0.34, 24, 24, 1, 1, 0.3, palette.eyeIris);
+  iris.position.z = 0.28;
+  eyeGroup.add(iris);
+
+  const pupil = squashedSphere(0.17, 16, 16, 1, 1, 0.3, palette.eyePupil);
+  pupil.position.z = 0.42;
+  eyeGroup.add(pupil);
+
+  // little white highlight so the eyes look glossy/alive instead of flat
+  const highlight = squashedSphere(0.05, 8, 8, 1, 1, 1, 0xffffff);
+  highlight.position.set(0.06, 0.08, 0.52);
+  eyeGroup.add(highlight);
+
+  eyeGroup.position.set(xSide * 0.45, 2.05, 1.05);
+  return eyeGroup;
+}
+const leftEye = buildEye(-1);
+const rightEye = buildEye(1);
+owl.add(leftEye, rightEye);
+
+// beak - just a small cone tucked between/under the eyes
+const beak = new THREE.Mesh(
+  new THREE.ConeGeometry(0.18, 0.4, 16),
+  new THREE.MeshStandardMaterial({ color: palette.beak, roughness: 0.5 })
+);
+beak.position.set(0, 1.72, 1.25);
+beak.rotation.x = Math.PI; // point the tip downward
+beak.castShadow = true;
+owl.add(beak);
+
+// converts a spherical angle (down from top, left/right) into a point on the body's surface
+function surfacePoint(polarDeg, azimuthDeg, radius) {
+  const polar = THREE.MathUtils.degToRad(polarDeg);     // 0 = top of body, 180 = bottom
+  const azimuth = THREE.MathUtils.degToRad(azimuthDeg); // 0 = straight ahead
+  const x = radius * Math.sin(polar) * Math.sin(azimuth);
+  const y = 0.2 + radius * Math.cos(polar) * 1.35; // the *1.35 matches the body's squash
+  const z = radius * Math.sin(polar) * Math.cos(azimuth);
+  return new THREE.Vector3(x, y, z);
+}
+
+// one scallop = a flattened cream sphere, lower rows get a little diamond-cut "eye spot" gem on top of it
+function makeScallop(polarDeg, azimuthDeg, size, withEyeSpot) {
+  const group = new THREE.Group();
+
+  const base = squashedSphere(size, 12, 12, 1, 0.7, 0.35, palette.cream);
+  group.add(base);
+
+  if (withEyeSpot) {
+    const gem = createJewel(size * 0.42, palette.darkFeather); // UPDATEV2: diamond-cut gem like the reference art's eye markings
+    gem.position.set(0, -size * 0.05, size * 0.32);
+    group.add(gem);
+
+    const sparkle = squashedSphere(size * 0.12, 6, 6, 1, 1, 1, 0xffffff); // UPDATEV2: tiny highlight so the gem catches the light
+    sparkle.position.set(size * 0.14, size * 0.12, size * 0.55);
+    group.add(sparkle);
+  }
+
+  const pos = surfacePoint(polarDeg, azimuthDeg, 1.62);
+  group.position.copy(pos);
+  group.lookAt(pos.clone().multiplyScalar(2)); // face outward, away from the body centre
+  return group;
+}
+
+// UPDATEV4: front chest gets its scallops back, starting low enough to clear the face,
+// so the belly shows the same eye-spot band the reference art has running down the front
+// UPDATEV5: no, scratch that - diamonds off the chest, plain cream scallops only up front now
+const frontFeatherRows = [
+  { polar: 55,  count: 8,  size: 0.22, eyeSpot: false },
+  { polar: 65,  count: 10, size: 0.23, eyeSpot: false },
+  { polar: 75,  count: 11, size: 0.24, eyeSpot: false },
+  { polar: 85,  count: 12, size: 0.24, eyeSpot: false },
+  { polar: 95,  count: 12, size: 0.24, eyeSpot: false },
+  { polar: 105, count: 11, size: 0.23, eyeSpot: false },
+  { polar: 115, count: 10, size: 0.21, eyeSpot: false },
+  { polar: 125, count: 8,  size: 0.19, eyeSpot: false }
+];
+
+frontFeatherRows.forEach((row) => {
+  const spread = 120; // narrower than the back rows so the front stays clear of the folded wings
+  for (let i = 0; i < row.count; i++) {
+    const azimuth = -spread / 2 + (spread / (row.count - 1)) * i; // centred on the front (0deg)
+    owl.add(makeScallop(row.polar, azimuth, row.size, row.eyeSpot));
+  }
+});
+
+// UPDATEV3: azimuth 180 is the back of the body, so this is the same idea as the old front
+// rows just aimed the other way, with more rows and smaller feathers for extra detail
+const backFeatherRows = [
+  { polar: 40,  count: 8,  size: 0.22, eyeSpot: false },
+  { polar: 50,  count: 10, size: 0.23, eyeSpot: false },
+  { polar: 60,  count: 12, size: 0.24, eyeSpot: true  },
+  { polar: 70,  count: 13, size: 0.24, eyeSpot: true  },
+  { polar: 80,  count: 14, size: 0.24, eyeSpot: true  },
+  { polar: 90,  count: 14, size: 0.24, eyeSpot: true  },
+  { polar: 100, count: 13, size: 0.23, eyeSpot: true  },
+  { polar: 110, count: 12, size: 0.22, eyeSpot: true  },
+  { polar: 120, count: 10, size: 0.21, eyeSpot: true  },
+  { polar: 130, count: 8,  size: 0.19, eyeSpot: false },
+  { polar: 138, count: 6,  size: 0.17, eyeSpot: false }
+];
+
+backFeatherRows.forEach((row) => {
+  const spread = 150; // degrees of left-right spread, wider since the back has no face to avoid
+  for (let i = 0; i < row.count; i++) {
+    const azimuth = 180 + (-spread / 2 + (spread / (row.count - 1)) * i); // centred on the back (180deg)
+    owl.add(makeScallop(row.polar, azimuth, row.size, row.eyeSpot));
+  }
+});
+
+// wings - flattened elongated spheres tucked on either side, angled to look folded
+// UPDATEV4: switched from solid blue to feather-brown, the reference's folded wings read as tan/brown, not blue
+function buildWing(xSide) {
+  const wing = squashedSphere(1.1, 24, 24, 0.45, 1.5, 0.8, palette.featherBrownDk);
+  wing.position.set(xSide * 1.35, 0.1, -0.1);
+  wing.rotation.z = xSide * 0.25;
+  wing.rotation.y = xSide * 0.3;
+  return wing;
+}
+owl.add(buildWing(-1), buildWing(1));
+
+// small soft tufts on top of the head for a bit of silhouette detail
+function headTuft(xSide) {
+  const tuft = squashedSphere(0.28, 12, 12, 0.7, 1, 0.7, palette.bodyBlueDk);
+  tuft.position.set(xSide * 0.55, 3.05, 0.15);
+  tuft.rotation.z = xSide * 0.3;
+  return tuft;
+}
+owl.add(headTuft(-1), headTuft(1));
+
+// UPDATEV4: fine dark speckles scattered over the crown, echoing the stippled dot texture
+// on the head in the reference art instead of leaving the head cap a flat solid blue
+function headSurfacePoint(polarDeg, azimuthDeg, radius) {
+  const polar = THREE.MathUtils.degToRad(polarDeg);
+  const azimuth = THREE.MathUtils.degToRad(azimuthDeg);
+  const x = radius * Math.sin(polar) * Math.sin(azimuth);
+  const y = 2.55 + radius * Math.cos(polar) * 0.55; // matches the headCap's squash
+  const z = radius * Math.sin(polar) * Math.cos(azimuth);
+  return new THREE.Vector3(x, y, z);
+}
+const speckleMat = new THREE.MeshStandardMaterial({ color: palette.darkFeather, roughness: 0.6 });
+for (let i = 0; i < 22; i++) {
+  const speckle = new THREE.Mesh(new THREE.SphereGeometry(0.035 + Math.random() * 0.02, 6, 6), speckleMat);
+  speckle.position.copy(headSurfacePoint(15 + Math.random() * 65, -100 + Math.random() * 200, 1.17));
+  speckle.castShadow = true;
+  owl.add(speckle);
+}
+
+// feet - simple cylinders and cones gripping the branch
+function buildFoot(xSide) {
+  const footGroup = new THREE.Group();
+
+  const leg = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.12, 0.14, 0.5, 12),
+    new THREE.MeshStandardMaterial({ color: palette.beak, roughness: 0.6 })
+  );
+  leg.position.y = -1.55;
+  leg.castShadow = true;
+  footGroup.add(leg);
+
+  for (let i = -1; i <= 1; i++) {
+    const toe = new THREE.Mesh( // little toe cones curling forward over the branch
+      new THREE.ConeGeometry(0.06, 0.35, 8),
+      new THREE.MeshStandardMaterial({ color: palette.beak, roughness: 0.6 })
+    );
+    toe.position.set(i * 0.12, -1.85, 0.15);
+    toe.rotation.x = Math.PI / 2.2;
+    toe.castShadow = true;
+    footGroup.add(toe);
+  }
+
+  footGroup.position.set(xSide * 0.55, 0, 0);
+  return footGroup;
+}
+owl.add(buildFoot(-1), buildFoot(1));
+
+// branch - the perch the owl sits on, plus berries and leaves for a cozy feel
+const branchGroup = new THREE.Group();
+
+const mainBranch = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.22, 0.28, 6, 12),
+  new THREE.MeshStandardMaterial({ color: palette.branch, roughness: 0.9 })
+);
+mainBranch.rotation.z = Math.PI / 2;
+mainBranch.position.y = -2.05;
+mainBranch.castShadow = true;
+mainBranch.receiveShadow = true;
+branchGroup.add(mainBranch);
+
+// UPDATEV6: trunk stub the perch branch grows out of, so it reads as attached to a tree
+// instead of hanging in mid-air - kept vertical so it still lines up right as the view auto-rotates
+const perchTrunk = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.3, 0.48, 6, 12),
+  new THREE.MeshStandardMaterial({ color: palette.branchDk, roughness: 0.95 })
+);
+perchTrunk.position.set(0, -5, 0);
+perchTrunk.castShadow = true;
+perchTrunk.receiveShadow = true;
+branchGroup.add(perchTrunk);
+
+const twig = new THREE.Mesh( // a smaller side twig angling off the main branch
+  new THREE.CylinderGeometry(0.08, 0.12, 1.6, 8),
+  new THREE.MeshStandardMaterial({ color: palette.branchDk, roughness: 0.9 })
+);
+twig.position.set(-2.2, -2.55, 0.2);
+twig.rotation.z = Math.PI / 3.2;
+twig.castShadow = true;
+branchGroup.add(twig);
+
+const twig2 = twig.clone(); // mirrored twig on the other side
+twig2.position.set(2.3, -2.6, -0.3);
+twig2.rotation.z = -Math.PI / 3;
+branchGroup.add(twig2);
+
+// UPDATEV6: little knuckle spheres where each twig meets the main branch, so the join
+// looks grown-together instead of two separate cylinders glued at an angle
+branchGroup.add(squashedSphere(0.14, 8, 8, 1, 1, 1, palette.branchDk).translateX(-2.2).translateY(-2.3).translateZ(0.2));
+branchGroup.add(squashedSphere(0.14, 8, 8, 1, 1, 1, palette.branchDk).translateX(2.3).translateY(-2.35).translateZ(-0.3));
+
+// little berry cluster: three small spheres plus one flattened leaf
+function berryCluster(x, y, z) {
+  const cluster = new THREE.Group();
+  const spots = [[0, 0, 0], [0.15, -0.12, 0.05], [-0.12, -0.1, -0.05]];
+  spots.forEach(([dx, dy, dz]) => {
+    const berry = squashedSphere(0.08, 10, 10, 1, 1, 1, palette.berry);
+    berry.position.set(dx, dy, dz);
+    cluster.add(berry);
+  });
+  const leaf = squashedSphere(0.14, 8, 8, 1.4, 0.3, 0.8, palette.leaf);
+  leaf.position.set(-0.1, 0.12, 0);
+  leaf.rotation.z = 0.4;
+  cluster.add(leaf);
+
+  cluster.position.set(x, y, z);
+  return cluster;
+}
+branchGroup.add(berryCluster(-2.6, -3.05, 0.3));
+branchGroup.add(berryCluster(2.7, -3.15, -0.2));
+
+owl.add(branchGroup);
+
+// UPDATEV3: old back jewel spine removed, replaced by the full feather patch above
+
+// UPDATEV6: nudges a colour toward the background cream, used to fake extra atmospheric haze
+// on the furthest-back trees on top of whatever the scene fog is already doing
+function fadeTowardBackground(hex, amount) {
+  const c = new THREE.Color(hex);
+  c.lerp(new THREE.Color(0xf3e6d3), amount);
+  return c;
+}
+
+// proper little cherry trees off in the background, well clear of directly behind the owl,
+// replacing the bare trunk-and-twig sticks from before - each one gets a tall trunk, a lumpy
+// multi-sphere leafy green canopy (so it doesn't read as one plain ball), and cherries filling it out.
+// `fade` (0-1) washes the whole tree toward the background colour for the further, hazier ones
+function cherryTree(x, z, scale, fade) {
+  fade = fade || 0;
+  const tree = new THREE.Group();
+
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.16 * scale, 0.3 * scale, 7.5 * scale, 10),
+    new THREE.MeshStandardMaterial({
+      color: fadeTowardBackground(palette.branchDk, fade),
+      roughness: 0.95, transparent: true, opacity: 1 - fade * 0.4
+    })
+  );
+  trunk.position.y = -1.95 * scale;
+  trunk.castShadow = true;
+  tree.add(trunk);
+
+  // canopy built from several overlapping squashed spheres, two shades of green for depth
+  const canopySpots = [
+    [0,     2.5,  0,     1.5,  palette.canopyGreen],
+    [0.95,  2.0,  0.45,  1.05, palette.canopyGreenDk],
+    [-0.9,  2.15, -0.3,  1.1,  palette.canopyGreenDk],
+    [0.25,  3.15, -0.5,  1.0,  palette.canopyGreen],
+    [-0.55, 2.95, 0.55,  0.9,  palette.canopyGreen],
+    [0,     1.6,  0.9,   0.85, palette.canopyGreenDk]
+  ];
+  canopySpots.forEach(([cx, cy, cz, cr, colour]) => {
+    const geo = new THREE.SphereGeometry(cr * scale, 12, 12);
+    const mat = new THREE.MeshStandardMaterial({
+      color: fadeTowardBackground(colour, fade),
+      roughness: 0.8, transparent: true, opacity: 1 - fade * 0.4
+    });
+    const blob = new THREE.Mesh(geo, mat);
+    blob.scale.set(1, 0.75, 1);
+    blob.position.set(cx * scale, cy * scale, cz * scale);
+    blob.castShadow = true;
+    tree.add(blob);
+  });
+
+  // UPDATEV6: forty-ish cherries filling out the whole canopy on the near trees, not just ringing
+  // the edge - one ring near the outside plus a big scattered inner batch so it looks properly laden.
+  // the hazier background trees get proportionally fewer since the detail wouldn't read anyway
+  const ringCherries = fade ? Math.round(16 * (1 - fade)) : 16;
+  const innerCherries = fade ? Math.round(24 * (1 - fade)) : 24;
+  for (let i = 0; i < ringCherries; i++) {
+    const angle = (i / ringCherries) * Math.PI * 2;
+    tree.add(berryCluster(Math.cos(angle) * 1.3 * scale, (1.5 + Math.random() * 1.4) * scale, Math.sin(angle) * 1.3 * scale));
+  }
+  for (let i = 0; i < innerCherries; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const radius = Math.random() * 1.1 * scale;
+    tree.add(berryCluster(Math.cos(angle) * radius, (1.4 + Math.random() * 1.8) * scale, Math.sin(angle) * radius));
+  }
+
+  tree.position.set(x, -2, z);
+  return tree;
+}
+
+const bgTreeGroup = new THREE.Group();
+// UPDATEV6: uneven positions/sizes/depths on purpose, so the two don't read as a mirrored pair
+bgTreeGroup.add(cherryTree(-5.7, -8.2, 1.05));      // off to the left, well clear of the owl
+bgTreeGroup.add(cherryTree(8.3, -12.5, 0.7));       // off to the right, further back and smaller
+// UPDATEV6: extra trees set further back and faded more, so the background feels deeper
+// instead of just the two nearest trees
+bgTreeGroup.add(cherryTree(-2.4, -15, 0.6, 0.35));
+bgTreeGroup.add(cherryTree(3.2, -17, 0.55, 0.45));
+bgTreeGroup.add(cherryTree(-8.5, -14, 0.5, 0.4));
+scene.add(bgTreeGroup);
+
+// UPDATEV6: a couple of soft clouds drifting high in the background sky
+function cloud(x, y, z, scale) {
+  const group = new THREE.Group();
+  const puffMat = new THREE.MeshStandardMaterial({ color: 0xfffaf0, roughness: 0.9, transparent: true, opacity: 0.75 });
+  const puffs = [
+    [0, 0, 0, 1.1], [0.9, 0.15, 0.2, 0.85], [-0.85, 0.1, -0.1, 0.8],
+    [0.3, 0.4, -0.3, 0.7], [-0.4, 0.35, 0.3, 0.65]
+  ];
+  puffs.forEach(([px, py, pz, pr]) => {
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(pr * scale, 12, 12), puffMat);
+    puff.scale.set(1, 0.6, 0.8);
+    puff.position.set(px * scale, py * scale, pz * scale);
+    group.add(puff);
+  });
+  group.position.set(x, y, z);
+  return group;
+}
+scene.add(cloud(-2.5, 6.8, -14, 1.4));
+scene.add(cloud(4.5, 7.6, -16, 1.1));
+
+// UPDATEV7: grass tufts didn't read well, taken back out
+
+// soft transparent ellipse under the branch so the scene doesn't look like it's floating in space
+const shadowBlob = new THREE.Mesh(
+  new THREE.CircleGeometry(2.6, 32),
+  new THREE.MeshBasicMaterial({ color: 0x3d2b1a, transparent: true, opacity: 0.12 })
+);
+shadowBlob.rotation.x = -Math.PI / 2;
+shadowBlob.position.y = -2.65;
+scene.add(shadowBlob);
+
+// a handful of soft dots drifting in the background for atmosphere
+const particleCount = 120;
+const particleGeo = new THREE.BufferGeometry();
+const particlePositions = new Float32Array(particleCount * 3);
+for (let i = 0; i < particleCount; i++) {
+  particlePositions[i * 3] = (Math.random() - 0.5) * 20;
+  particlePositions[i * 3 + 1] = Math.random() * 10 - 2;
+  particlePositions[i * 3 + 2] = (Math.random() - 0.5) * 20 - 4;
+}
+particleGeo.setAttribute("position", new THREE.BufferAttribute(particlePositions, 3));
+const particleMat = new THREE.PointsMaterial({
+  color: 0xffffff,
+  size: 0.04,
+  transparent: true,
+  opacity: 0.35
+});
+const particles = new THREE.Points(particleGeo, particleMat);
+scene.add(particles);
+
+// animation loop: breathing motion, blinking eyes, drifting particles, and rendering the frame
+const clock = new THREE.Clock();
+let blinkTimer = 2 + Math.random() * 3; // seconds until the next blink
+
+function animate() {
+  requestAnimationFrame(animate);
+  const delta = clock.getDelta();
+  const elapsed = clock.getElapsedTime();
+
+  const breathe = 1 + Math.sin(elapsed * 1.4) * 0.015; // slow breathing, scales the body a tiny bit
+  body.scale.set(breathe, 1.35 * breathe, breathe);
+
+  owl.position.y = Math.sin(elapsed * 1.1) * 0.05; // whole owl bobs gently on the branch
+
+  particles.rotation.y += delta * 0.01; // slowly rotate the particle field for a drifting effect
+
+  blinkTimer -= delta; // blinking: count down, then quickly squash the eyes and pop back
+  if (blinkTimer <= 0) {
+    blinkTimer = 3 + Math.random() * 4;
+  }
+  const blinking = blinkTimer < 0.12; // squashed flat for a short window
+  const eyeScaleY = blinking ? 0.05 : 1;
+  leftEye.scale.y = eyeScaleY;
+  rightEye.scale.y = eyeScaleY;
+
+  controls.update(); // needed every frame because of the damping/auto-rotate
+  renderer.render(scene, camera);
+}
+animate();
+
+window.addEventListener("resize", () => { // keep things looking right if the window gets resized
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>
