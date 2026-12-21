@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>3D Owl - Three.js Project</title>
 <style>
   /* full page, no scrollbars, soft cream background like the reference art, see reference art in the picture below in reademe */
@@ -54,7 +55,7 @@ camera.position.set(0, 1.2, 8.5);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(window.devicePixelRatio);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // 3x phones gain little past 2x and it costs a lot of GPU
 renderer.shadowMap.enabled = true; // turn on soft shadows
 document.body.appendChild(renderer.domElement);
 
